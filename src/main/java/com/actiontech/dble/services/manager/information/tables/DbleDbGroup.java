@@ -15,8 +15,10 @@ import com.actiontech.dble.cluster.zkprocess.parse.XmlProcessBase;
 import com.actiontech.dble.config.ConfigFileName;
 import com.actiontech.dble.config.ErrorCode;
 import com.actiontech.dble.config.Fields;
+import com.actiontech.dble.config.loader.xml.XMLDbLoader;
 import com.actiontech.dble.config.model.db.DbGroupConfig;
 import com.actiontech.dble.config.util.ConfigException;
+import com.actiontech.dble.config.util.ConfigUtil;
 import com.actiontech.dble.meta.ColumnMeta;
 import com.actiontech.dble.services.manager.information.ManagerSchemaInfo;
 import com.actiontech.dble.services.manager.information.ManagerWritableTable;
@@ -51,7 +53,7 @@ public class DbleDbGroup extends ManagerWritableTable {
     private final List<LinkedHashMap<String, String>> tempRowList = Lists.newArrayList();
 
     public DbleDbGroup() {
-        super(TABLE_NAME, 8);
+        super(TABLE_NAME, 10);
         setNotWritableColumnSet(COLUMN_ACTIVE);
         String path = ResourceUtil.getResourcePathFromRoot(ClusterPathUtil.LOCAL_WRITE_PATH);
         path = new File(path).getPath() + File.separator + ConfigFileName.DB_XML;
@@ -210,7 +212,7 @@ public class DbleDbGroup extends ManagerWritableTable {
                     dbGroup.setDelayPeriodMillis(Integer.parseInt(value));
                     break;
                 case DELAY_DATABASE:
-                    dbGroup.setDelayDatabase(String.valueOf(value));
+                    dbGroup.setDelayDatabase(value);
                     break;
                 case COLUMN_DISABLE_HA:
                     dbGroup.setDisableHA(value);
@@ -280,13 +282,14 @@ public class DbleDbGroup extends ManagerWritableTable {
                     }
                 }
             }
+            if (row.containsKey(DELAY_DATABASE) && row.get(DELAY_DATABASE) != null) {
+                String delayDatabase = row.get(DELAY_DATABASE);
+                if (!ConfigUtil.isValidDelayDatabase(delayDatabase)) {
+                    throw new ConfigException("Column '" + DELAY_DATABASE + "' value '" + delayDatabase +
+                            "' is illegal, should only use " + XMLDbLoader.DB_NAME_FORMAT + " and cannot be 'null'!");
+                }
+            }
             checkInterValue(row);
-        }
-    }
-
-    private void delayDetectionCheck(String delayPeriodMillis) {
-        if (!StringUtil.isBlank(delayPeriodMillis) && IntegerUtil.parseInt(delayPeriodMillis) < -1) {
-            throw new ConfigException("Column '" + COLUMN_DELAY_THRESHOLD + "' should be an integer greater than -1!");
         }
     }
 
@@ -308,19 +311,21 @@ public class DbleDbGroup extends ManagerWritableTable {
 
     private void checkInterValue(LinkedHashMap<String, String> row) {
         String delayThresholdStr = row.get(COLUMN_DELAY_THRESHOLD);
-        String heartbeatTimeoutStr = row.get(COLUMN_HEARTBEAT_TIMEOUT);
-        String heartbeatRetryStr = row.get(COLUMN_HEARTBEAT_RETRY);
         if (row.containsKey(COLUMN_DELAY_THRESHOLD) && (StringUtil.isBlank(delayThresholdStr) || IntegerUtil.parseInt(delayThresholdStr) < -1)) {
             throw new ConfigException("Column '" + COLUMN_DELAY_THRESHOLD + "' should be an integer greater than or equal to -1!");
         }
+        String delayPeriodMillisStr = row.get(DELAY_PERIOD_MILLIS);
+        if (row.containsKey(DELAY_PERIOD_MILLIS) && (StringUtil.isBlank(delayPeriodMillisStr) || IntegerUtil.parseInt(delayPeriodMillisStr) < -1)) {
+            throw new ConfigException("Column '" + DELAY_PERIOD_MILLIS + "' should be an integer greater than or equal to -1!");
+        }
+        String heartbeatTimeoutStr = row.get(COLUMN_HEARTBEAT_TIMEOUT);
         if (row.containsKey(COLUMN_HEARTBEAT_TIMEOUT) && (StringUtil.isBlank(heartbeatTimeoutStr) || IntegerUtil.parseInt(heartbeatTimeoutStr) < 0)) {
             throw new ConfigException("Column '" + COLUMN_HEARTBEAT_TIMEOUT + "' should be an integer greater than or equal to 0!");
         }
+        String heartbeatRetryStr = row.get(COLUMN_HEARTBEAT_RETRY);
         if (row.containsKey(COLUMN_HEARTBEAT_RETRY) && (StringUtil.isBlank(heartbeatRetryStr) || IntegerUtil.parseInt(heartbeatRetryStr) < 0)) {
             throw new ConfigException("Column '" + COLUMN_HEARTBEAT_RETRY + "' should be an integer greater than or equal to 0!");
         }
-        String delayPeriodMillis = row.get(DELAY_PERIOD_MILLIS);
-        delayDetectionCheck(delayPeriodMillis);
     }
 
     private LinkedHashMap<String, String> initMap(DbGroupConfig dbGroupConfig) {
@@ -332,7 +337,7 @@ public class DbleDbGroup extends ManagerWritableTable {
         map.put(COLUMN_RW_SPLIT_MODE, String.valueOf(dbGroupConfig.getRwSplitMode()));
         map.put(COLUMN_DELAY_THRESHOLD, String.valueOf(dbGroupConfig.getDelayThreshold()));
         map.put(DELAY_PERIOD_MILLIS, String.valueOf(dbGroupConfig.getDelayPeriodMillis()));
-        map.put(DELAY_DATABASE, String.valueOf(dbGroupConfig.getDelayDatabase()));
+        map.put(DELAY_DATABASE, dbGroupConfig.getDelayDatabase());
         map.put(COLUMN_DISABLE_HA, String.valueOf(dbGroupConfig.isDisableHA()));
         return map;
     }

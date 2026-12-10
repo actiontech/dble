@@ -130,7 +130,7 @@ public class XMLDbLoader {
             String delayPeriodMillisStr = ConfigUtil.checkAndGetAttribute(element, "delayPeriodMillis", "-1", problemReporter);
             final int delayPeriodMillis = Integer.parseInt(delayPeriodMillisStr);
 
-            final String delayDatabaseStr = element.getAttribute("delayDatabase");
+            final String delayDatabaseStr = ConfigUtil.checkAndGetAttribute(element, "delayDatabase", null, problemReporter, ConfigUtil::isValidDelayDatabase);
 
             String disableHAStr = ConfigUtil.checkAndGetAttribute(element, "disableHA", "false", problemReporter);
             boolean disableHA = Boolean.parseBoolean(disableHAStr);

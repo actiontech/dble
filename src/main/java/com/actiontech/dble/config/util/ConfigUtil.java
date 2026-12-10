@@ -11,8 +11,10 @@ import com.actiontech.dble.backend.datasource.ShardingNode;
 import com.actiontech.dble.config.ProblemReporter;
 import com.actiontech.dble.config.helper.GetAndSyncDbInstanceKeyVariables;
 import com.actiontech.dble.config.helper.KeyVariables;
+import com.actiontech.dble.config.loader.xml.XMLDbLoader;
 import com.actiontech.dble.config.model.SystemConfig;
 import com.actiontech.dble.singleton.TraceManager;
+import com.actiontech.dble.util.StringUtil;
 import org.apache.commons.lang.StringUtils;
 import org.apache.logging.log4j.util.Strings;
 import org.slf4j.Logger;
@@ -34,6 +36,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 public final class ConfigUtil {
     private static final Logger LOGGER = LoggerFactory.getLogger(ConfigUtil.class);
@@ -159,16 +162,28 @@ public final class ConfigUtil {
      * check element illegal value and return val
      */
     public static String checkAndGetAttribute(Element element, String attrName, String defaultValue, ProblemReporter reporter) {
+        return checkAndGetAttribute(element, attrName, defaultValue, reporter, val -> isBool(val) || isNumeric(val));
+    }
+
+    public static String checkAndGetAttribute(Element element, String attrName, String defaultValue, ProblemReporter reporter, Predicate<String> validator) {
         if (element.hasAttribute(attrName)) {
             String val = element.getAttribute(attrName);
-            if (isBool(val) || isNumeric(val)) {
-                return val;
+            if (validator.test(val)) {
+                return val.trim();
             } else if (reporter != null) {
                 reporter.warn(element.getNodeName() + "[" + element.getAttribute("name") + "] attribute " + attrName + " " + val +
                         " is illegal, use " + defaultValue + " replaced");
             }
         }
         return defaultValue;
+    }
+
+    public static boolean isValidDelayDatabase(String delayDatabase) {
+        if (StringUtil.isBlank(delayDatabase)) {
+            return false;
+        }
+        String trimmed = delayDatabase.trim();
+        return !StringUtil.equalsIgnoreCase(trimmed, "null") && XMLDbLoader.PATTERN_DB.matcher(trimmed).matches();
     }
 
     public static String checkBoolAttribute(String propertyName, String val, String defaultValue, ProblemReporter reporter, String fileName) {
